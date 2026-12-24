@@ -12,6 +12,15 @@ Android app to listen for incoming notifications and forward them to a configura
 - Background support
 - Auto queue scheduling after reboot (`BOOT_COMPLETED`)
 
+## Perubahan untuk AppHub (fork)
+
+- **Heartbeat:** bila URL webhook berakhiran `/notify`, aplikasi mengirim `POST …/heartbeat` tiap ~15 menit (batas WorkManager) berisi `battery` dan `listener` (apakah pembaca notifikasi terhubung). Memakai auth/header/query yang sama. Bila pembaca terputus, aplikasi meminta sistem menyambungkannya kembali.
+- **Kunci notifikasi unik per kiriman:** `notificationKey` kini `key|postTime`. Sebelumnya aplikasi yang memakai ID notifikasi tetap membuat notifikasi berikutnya dianggap duplikat (indeks unik, `IGNORE`) dan tidak pernah terkirim.
+- **Teks lengkap:** memakai `EXTRA_BIG_TEXT` bila ada (teks biasa sering terpotong).
+- **HTTP 401/403/408/425/429 dicoba ulang** (sebelumnya 401/403 langsung dibuang permanen).
+- **Pemulihan antrean:** item berstatus `SENDING` lebih dari 2 menit (proses dihentikan di tengah pengiriman) dikirim ulang.
+- Template payload untuk AppHub: `{"event_id":"{notificationKey}","package":"{packageName}","title":"{title}","text":"{text}"}`
+
 ## Background Reliability Setup
 
 1. Open app -> **Home**.
@@ -135,3 +144,7 @@ Environment config (`webhook/.env`):
 
 This project is licensed under the MIT License.
 See [LICENSE](LICENSE) for details.
+
+### 1.2.1-apphub
+- Judul/teks notifikasi dibaca dari banyak kolom (judul besar, teks panjang, baris, pesan, ticker) dan dari tampilan kustom (RemoteViews), karena notifikasi Merchant BCA tidak mengisi kolom standar.
+- Jika tetap kosong, teks berisi `[diagnostik: tanpa teks] extras=...` agar penyebabnya terlihat di panel Hub.

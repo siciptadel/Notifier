@@ -91,6 +91,13 @@ class SettingsStore(context: Context) {
         )
     }
 
+    /** URL detak turunan: webhook "…/notify" -> "…/heartbeat". Null bila URL tidak berakhiran /notify. */
+    fun heartbeatUrl(): String? {
+        val url = webhookUrl.trim().substringBefore('?')
+        if (url.isEmpty() || !url.endsWith("/notify")) return null
+        return url.removeSuffix("/notify") + "/heartbeat"
+    }
+
     fun parseQueryParams(): Map<String, String> {
         val map = linkedMapOf<String, String>()
         queryParamsRaw.lines().forEach { line ->

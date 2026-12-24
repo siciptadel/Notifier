@@ -14,7 +14,8 @@ interface QueueDao {
     @Query(
         """
         SELECT * FROM notification_queue
-        WHERE status = 'PENDING' AND nextRetryAt <= :now
+        WHERE (status = 'PENDING' AND nextRetryAt <= :now)
+           OR (status = 'SENDING' AND updatedAt <= :now - 120000)
         ORDER BY createdAt ASC
         LIMIT :limit
         """

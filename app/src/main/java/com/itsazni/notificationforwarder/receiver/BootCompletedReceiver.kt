@@ -11,6 +11,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED -> {
                 WorkerScheduler.ensurePeriodic(context)
+                WorkerScheduler.ensureHeartbeat(context)
                 WorkerScheduler.enqueueImmediate(context)
             }
         }

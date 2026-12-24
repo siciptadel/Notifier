@@ -1,6 +1,7 @@
 package com.itsazni.notificationforwarder.service
 
 import android.app.Notification
+import android.content.ComponentName
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -31,14 +32,19 @@ class AppNotificationListenerService : NotificationListenerService() {
         }
 
         val notification: Notification = item.notification
-        val extras = notification.extras
-        val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-        val bigText = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        val extracted = NotificationText.extract(applicationContext, notification)
+        val title = extracted.title
+        val text = extracted.text
+        val bigText = extracted.bigText
 
         if (shouldSkip(item, notification, title, text, bigText)) {
             return
         }
+
+        // Banyak aplikasi memakai ID notifikasi yang sama untuk setiap pesan: tanpa waktu pada kunci,
+        // notifikasi berikutnya dianggap duplikat (indeks unik) dan TIDAK terkirim. Teks lengkap sering ada di bigText.
+        val fullText = if (bigText.isNotBlank()) bigText else text
+        val uniqueKey = item.key + "|" + item.postTime
 
         serviceScope.launch {
             val repository = NotificationRepository(applicationContext)
@@ -46,11 +52,26 @@ class AppNotificationListenerService : NotificationListenerService() {
                 packageName = item.packageName,
                 appName = resolveAppName(item.packageName),
                 title = title,
-                text = text,
+                text = fullText,
                 postedAt = item.postTime,
-                notificationKey = item.key
+                notificationKey = uniqueKey
             )
             WorkerScheduler.enqueueImmediate(applicationContext)
+        }
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        ListenerStatus.setConnected(applicationContext, true)
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        ListenerStatus.setConnected(applicationContext, false)
+        runCatching {
+            NotificationListenerService.requestRebind(
+                ComponentName(this, AppNotificationListenerService::class.java)
+            )
         }
     }
 

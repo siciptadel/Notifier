@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 object WorkerScheduler {
     private const val QUEUE_SYNC_WORK = "queue_sync_work"
     private const val QUEUE_PERIODIC_WORK = "queue_periodic_work"
+    private const val HEARTBEAT_PERIODIC_WORK = "heartbeat_periodic_work"
 
     fun enqueueImmediate(context: Context) {
         val constraints = Constraints.Builder()
@@ -43,6 +44,23 @@ object WorkerScheduler {
 
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             QUEUE_PERIODIC_WORK,
+            ExistingPeriodicWorkPolicy.KEEP,
+            periodic
+        )
+    }
+
+    /** Detak berkala ke Hub (minimal 15 menit menurut batas WorkManager). */
+    fun ensureHeartbeat(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val periodic = PeriodicWorkRequestBuilder<HeartbeatWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(constraints)
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            HEARTBEAT_PERIODIC_WORK,
             ExistingPeriodicWorkPolicy.KEEP,
             periodic
         )

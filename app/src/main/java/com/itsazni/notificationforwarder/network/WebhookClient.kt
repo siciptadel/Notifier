@@ -84,8 +84,34 @@ class WebhookClient {
                 if (response.isSuccessful) {
                     SendResult(true, false, "OK")
                 } else {
-                    val permanent = response.code in 400..499 && response.code != 429
+                    // 401/403 (token salah/diblok proxy), 408, 425, 429: sementara; jangan buang notifikasi pembayaran.
+                    val permanent = response.code in 400..499 && response.code !in setOf(401, 403, 408, 425, 429)
                     SendResult(false, permanent, "HTTP ${response.code}")
+                }
+            }
+        } catch (e: Exception) {
+            SendResult(false, false, e.message ?: "network error")
+        }
+    }
+
+    fun postHeartbeat(
+        url: String,
+        headers: Map<String, String>,
+        queryParams: Map<String, String>,
+        bodyJson: String
+    ): SendResult {
+        return try {
+            val requestBuilder = Request.Builder()
+                .url(buildUrl(url, queryParams))
+                .post(bodyJson.toRequestBody("application/json".toMediaType()))
+            headers.forEach { (k, v) ->
+                requestBuilder.addHeader(k, v)
+            }
+            client.newCall(requestBuilder.build()).execute().use { response ->
+                if (response.isSuccessful) {
+                    SendResult(true, false, "OK")
+                } else {
+                    SendResult(false, false, "HTTP ${response.code}")
                 }
             }
         } catch (e: Exception) {
